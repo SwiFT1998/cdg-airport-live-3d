@@ -10,10 +10,10 @@ const BOX={lamin:48.80,lomin:2.20,lamax:49.30,lomax:2.90};
 let cache={at:0,data:null,error:null,source:null},pending=null;
 
 function normalizeOpenSky(payload){
- const states=Array.isArray(payload)?payload:payload?.states;
+ const states=Array.isArray(payload)?payload:(payload?.states||payload?.data?.states||payload?.aircraft||payload?.data?.aircraft||payload?.ac||payload?.data?.ac);
  const valid=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
- if(!Array.isArray(states))throw Error(payload?.message||payload?.error||"Resposta OpenSky sem campo states");
- return states.filter(s=>Array.isArray(s)&&Number.isFinite(Number(s[5]))&&Number.isFinite(Number(s[6]))).map(s=>({
+ if(!Array.isArray(states))throw Error(payload?.message||payload?.error||payload?.data?.message||"Resposta do proxy sem uma lista de estados OpenSky/ADS-B reconhecida");
+ return states.filter(s=>Array.isArray(s)&&s[5]!==null&&s[5]!==undefined&&s[6]!==null&&s[6]!==undefined&&valid(s[5])&&valid(s[6])).map(s=>({
   hex:String(s[0]||"").toLowerCase(),callsign:String(s[1]||"").trim()||String(s[0]||"").toUpperCase(),
   lat:Number(s[6]),lon:Number(s[5]),
   altitude:s[8]===true?"ground":(valid(s[7])?Number(s[7])*3.28084:null),
@@ -25,7 +25,7 @@ function normalizeOpenSky(payload){
  })).filter(a=>a.hex);
 }
 function normalizeAdsb(payload){
- const rows=payload?.ac||payload?.aircraft;
+ const rows=payload?.ac||payload?.aircraft||payload?.data?.ac||payload?.data?.aircraft;
  if(!Array.isArray(rows))throw Error("Resposta ADS-B sem lista de aeronaves");
  return rows.filter(a=>Number.isFinite(Number(a.lat))&&Number.isFinite(Number(a.lon))).map(a=>({
   hex:a.hex,callsign:(a.flight||a.callsign||"").trim()||a.hex,lat:Number(a.lat),lon:Number(a.lon),
@@ -50,12 +50,13 @@ async function getData(){
    const url=new URL(OPENSKY_PROXY);
    for(const [k,v] of Object.entries(BOX))url.searchParams.set(k,String(v));
    const payload=await requestJson(url,"Cloudflare/OpenSky");
-   const aircraft=normalizeOpenSky(payload);
+   let aircraft;try{aircraft=normalizeOpenSky(payload)}catch{aircraft=normalizeAdsb(payload)}
+   if(aircraft.length===0)throw Error("OpenSky/Cloudflare respondeu sem posições válidas para a área do CDG");
    cache={at:Date.now(),data:aircraft,error:null,source:"OpenSky via Cloudflare"};
   }catch(primaryError){
    try{
     const r=await requestJson(`https://api.adsb.lol/v2/lat/${LAT}/lon/${LON}/dist/${radius}`,"ADSB.lol");
-    cache={at:Date.now(),data:normalizeAdsb(r),error:null,source:"ADSB.lol (fallback)"};
+    const aircraft=normalizeAdsb(r);if(!aircraft.length)throw Error("ADSB.lol não devolveu posições válidas na área");cache={at:Date.now(),data:aircraft,error:null,source:"ADSB.lol (fallback)"};
     console.warn("OpenSky indisponível; a usar fallback ADSB.lol:",primaryError.message);
    }catch(fallbackError){
     cache.error="OpenSky: "+primaryError.message+"; ADSB.lol: "+fallbackError.message;
