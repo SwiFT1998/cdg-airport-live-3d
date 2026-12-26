@@ -1,5 +1,8 @@
 import express from "express";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
 const app=express(),PORT=Number(process.env.PORT||3001),LAT=49.0097,LON=2.5479;
+const root=path.dirname(fileURLToPath(import.meta.url));
 const radius=Number(process.env.AIRCRAFT_RADIUS_NM||18),poll=Number(process.env.POLL_INTERVAL_MS||8000);
 let cache={at:0,data:null,error:null},pending=null;
 async function getData(){
@@ -23,4 +26,6 @@ app.get("/api/aircraft",async(_req,res)=>{
  res.json({status:"ok",source:"ADSB.lol",fetchedAt:c.at,total:aircraft.length,aircraft});
 });
 app.get("/api/health",(_req,res)=>res.json({ok:true}));
-app.listen(PORT,()=>console.log(`CDG API em http://localhost:${PORT}`));
+app.use(express.static(path.resolve(root,"../dist")));
+app.get(/.*/,(_req,res)=>res.sendFile(path.resolve(root,"../dist/index.html")));
+app.listen(PORT,"0.0.0.0",()=>console.log(`CDG Airport Live 3D em http://localhost:${PORT}`));
