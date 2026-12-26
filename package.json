@@ -1,0 +1,6 @@
+{
+  "name":"cdg-airport-live-3d","version":"0.1.0","private":true,"type":"module",
+  "scripts":{"dev":"concurrently \"npm:server\" \"npm:client\"","client":"vite --host 0.0.0.0","server":"node server/index.js","build":"vite build","start":"node server/index.js"},
+  "dependencies":{"cesium":"^1.139.0","express":"^5.1.0","lucide-react":"^0.468.0","react":"^19.0.0","react-dom":"^19.0.0"},
+  "devDependencies":{"@vitejs/plugin-react":"^4.3.4","concurrently":"^9.1.2","vite":"^6.0.7","vite-plugin-cesium":"^1.2.23"}
+}
