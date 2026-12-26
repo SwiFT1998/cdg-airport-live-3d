@@ -10,15 +10,15 @@ const BOX={lamin:48.80,lomin:2.20,lamax:49.30,lomax:2.90};
 let cache={at:0,data:null,error:null,source:null},pending=null;
 
 function normalizeOpenSky(payload){
- const states=Array.isArray(payload)?payload:payload?.states;
+ const states=Array.isArray(payload)?payload:payload?.states;\n const valid=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
  if(!Array.isArray(states))throw Error(payload?.message||payload?.error||"Resposta OpenSky sem campo states");
  return states.filter(s=>Array.isArray(s)&&Number.isFinite(Number(s[5]))&&Number.isFinite(Number(s[6]))).map(s=>({
   hex:String(s[0]||"").toLowerCase(),callsign:String(s[1]||"").trim()||String(s[0]||"").toUpperCase(),
   lat:Number(s[6]),lon:Number(s[5]),
-  altitude:Number.isFinite(Number(s[7]))?Number(s[7])*3.28084:"ground",
-  speed:Number.isFinite(Number(s[9]))?Number(s[9])*1.94384:null,
-  track:Number.isFinite(Number(s[10]))?Number(s[10]):null,
-  verticalRate:Number.isFinite(Number(s[11]))?Number(s[11])*196.85:null,
+  altitude:s[8]===true?"ground":(valid(s[7])?Number(s[7])*3.28084:null),
+  speed:valid(s[9])?Number(s[9])*1.94384:null,
+  track:valid(s[10])?Number(s[10]):null,
+  verticalRate:valid(s[11])?Number(s[11])*196.85:null,
   squawk:s[14]||null,type:null,registration:null,operator:s[2]||null,
   origin:null,destination:null,seen:s[4]??null,onGround:Boolean(s[8])
  })).filter(a=>a.hex);
