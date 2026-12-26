@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState}from"react";
-import{Viewer,Cartesian3,Color,VerticalOrigin,LabelStyle,Math as CM,ScreenSpaceEventHandler,ScreenSpaceEventType,UrlTemplateImageryProvider,ImageryLayer,Cartesian2,NearFarScalar,Ion,createOsmBuildingsAsync}from"cesium";
+import{Viewer,Cartesian3,Color,VerticalOrigin,LabelStyle,Math as CM,ScreenSpaceEventHandler,ScreenSpaceEventType,UrlTemplateImageryProvider,ImageryLayer,Cartesian2,NearFarScalar,Ion,createOsmBuildingsAsync,createWorldImageryAsync,IonWorldImageryStyle,Terrain,CallbackProperty}from"cesium";
 import{Plane,Activity,Radio,Search,RefreshCw,MapPin,Layers,Info}from"lucide-react";
 const A={lat:49.0097,lon:2.5479},TOKEN=import.meta.env.VITE_CESIUM_ION_TOKEN;
 const n=(v,s="")=>Number.isFinite(Number(v))?`${Math.round(Number(v)).toLocaleString("pt-PT")}${s}`:"—";
@@ -10,23 +10,24 @@ export default function App(){
  useEffect(()=>{
   if(!host.current||viewer.current)return;
   if(TOKEN)Ion.defaultAccessToken=TOKEN;
-  const v=new Viewer(host.current,{animation:false,timeline:false,geocoder:false,homeButton:false,sceneModePicker:false,baseLayerPicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,baseLayer:new ImageryLayer(new UrlTemplateImageryProvider({url:"https://tile.openstreetmap.org/{z}/{x}/{y}.png",credit:"© OpenStreetMap"}))});
-  viewer.current=v;v.scene.globe.baseColor=Color.fromCssColorString("#142333");
-  v.camera.flyTo({destination:Cartesian3.fromDegrees(A.lon,A.lat,11500),orientation:{heading:CM.toRadians(15),pitch:CM.toRadians(-58),roll:0},duration:1.8});
+  const v=new Viewer(host.current,{animation:false,timeline:false,geocoder:false,homeButton:false,sceneModePicker:false,baseLayerPicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,terrain:TOKEN?Terrain.fromWorldTerrain():undefined,baseLayer:new ImageryLayer(new UrlTemplateImageryProvider({url:"https://tile.openstreetmap.org/{z}/{x}/{y}.png",credit:"© OpenStreetMap"}))});
+  viewer.current=v;v.scene.globe.baseColor=Color.fromCssColorString("#142333");v.scene.globe.depthTestAgainstTerrain=true;v.scene.globe.enableLighting=true;
+  v.camera.flyTo({destination:Cartesian3.fromDegrees(A.lon,A.lat,5200),orientation:{heading:CM.toRadians(12),pitch:CM.toRadians(-48),roll:0},duration:2.2});
+  if(TOKEN){const fallback=v.imageryLayers.get(0);createWorldImageryAsync({style:IonWorldImageryStyle.AERIAL}).then(provider=>{if(v.isDestroyed())return;v.imageryLayers.addImageryProvider(provider);if(fallback)v.imageryLayers.remove(fallback,true)}).catch(err=>setError(`Imagem aérea Cesium indisponível: ${err.message||err}`))}
   const runways=[[[2.514,49.009],[2.575,49.018]],[[2.535,48.995],[2.598,49.004]],[[2.548,49.031],[2.608,49.040]],[[2.475,49.021],[2.535,49.030]]];
   runways.forEach((line,i)=>v.entities.add({name:`Eixo aproximado de pista ${i+1}`,polyline:{positions:line.map(p=>Cartesian3.fromDegrees(p[0],p[1],5)),width:5,material:Color.WHITE.withAlpha(.7)}}));
-  if(TOKEN)createOsmBuildingsAsync().then(x=>{if(viewer.current&&!v.isDestroyed())v.scene.primitives.add(x)}).catch(()=>setError("Não foi possível carregar edifícios 3D."));
+  if(TOKEN)createOsmBuildingsAsync({defaultColor:Color.fromCssColorString("#d5dce2")}).then(x=>{if(viewer.current&&!v.isDestroyed()){v.scene.primitives.add(x);setError("")}}).catch(err=>setError(`Edifícios 3D indisponíveis: ${err.message||err}`));
   else setError("Adiciona um token Cesium ion em .env para ativar edifícios 3D.");
   const h=new ScreenSpaceEventHandler(v.scene.canvas);h.setInputAction(m=>{const p=v.scene.pick(m.position),hex=p?.id?.properties?.hex?.getValue?.();if(hex)setSelected(entities.current.get(hex)?.data||null)},ScreenSpaceEventType.LEFT_CLICK);
   return()=>{h.destroy();if(!v.isDestroyed())v.destroy();viewer.current=null};
  },[]);
- function sync(items){const v=viewer.current;if(!v||v.isDestroyed())return;const seen=new Set();
-  for(const a of items){seen.add(a.hex);const pos=Cartesian3.fromDegrees(a.lon,a.lat,a.onGround?8:(Number(a.altitude)||0)*.3048);let e=entities.current.get(a.hex);
-   if(!e){e=v.entities.add({position:pos,billboard:{image:icon(a.onGround),width:29,height:29,rotation:-CM.toRadians(Number(a.track)||0),alignedAxis:Cartesian3.UNIT_Z,verticalOrigin:VerticalOrigin.CENTER,scaleByDistance:new NearFarScalar(500,1.2,80000,.4)},label:{text:a.callsign,font:"11px sans-serif",fillColor:Color.WHITE,outlineColor:Color.BLACK,outlineWidth:3,style:LabelStyle.FILL_AND_OUTLINE,pixelOffset:new Cartesian2(0,-20),show:labels,scaleByDistance:new NearFarScalar(1000,1,70000,.3)},properties:{hex:a.hex}});entities.current.set(a.hex,e)}
-   else{e.position=pos;e.billboard.rotation=-CM.toRadians(Number(a.track)||0);e.billboard.image=icon(a.onGround);e.label.text=a.callsign;e.label.show=labels}e.data=a;
+ function sync(items){const v=viewer.current;if(!v||v.isDestroyed())return;const seen=new Set(),now=performance.now();
+  for(const a of items){if(!a.hex||!Number.isFinite(Number(a.lat))||!Number.isFinite(Number(a.lon)))continue;seen.add(a.hex);const pos=Cartesian3.fromDegrees(a.lon,a.lat,a.onGround?8:(Number(a.altitude)||0)*.3048);let e=entities.current.get(a.hex);
+   if(!e){const motion={from:pos,to:pos,start:now,duration:8000};const position=new CallbackProperty(()=>{const t=Math.min(1,Math.max(0,(performance.now()-motion.start)/motion.duration));return Cartesian3.lerp(motion.from,motion.to,t,new Cartesian3())},false);e=v.entities.add({position,billboard:{image:icon(a.onGround),width:34,height:34,rotation:-CM.toRadians(Number(a.track)||0),alignedAxis:Cartesian3.UNIT_Z,verticalOrigin:VerticalOrigin.CENTER,scaleByDistance:new NearFarScalar(500,1.25,80000,.4)},label:{text:a.callsign,font:"11px sans-serif",fillColor:Color.WHITE,outlineColor:Color.BLACK,outlineWidth:3,style:LabelStyle.FILL_AND_OUTLINE,pixelOffset:new Cartesian2(0,-22),show:labels,scaleByDistance:new NearFarScalar(1000,1,70000,.3)},properties:{hex:a.hex}});e.motion=motion;entities.current.set(a.hex,e)}
+   else{const m=e.motion,t=Math.min(1,Math.max(0,(now-m.start)/m.duration));m.from=Cartesian3.lerp(m.from,m.to,t,new Cartesian3());m.to=pos;m.start=now;e.billboard.rotation=-CM.toRadians(Number(a.track)||0);e.billboard.image=icon(a.onGround);e.label.text=a.callsign;e.label.show=labels}e.data=a;
   }for(const[k,e]of entities.current)if(!seen.has(k)){v.entities.remove(e);entities.current.delete(k)}
  }
- useEffect(()=>{let alive=true;async function load(){try{const r=await fetch("/api/aircraft");if(!r.ok)throw Error("API indisponível");const d=await r.json();if(!alive)return;setData(d.aircraft||[]);setUpdated(d.fetchedAt);setSource(d.source||"");setStatus("live");setError("");sync(d.aircraft||[])}catch{if(alive){setStatus("offline");setError("Sem ligação à fonte ADS-B. Nova tentativa automática.")}}}load();const t=setInterval(load,8000);return()=>{alive=false;clearInterval(t)}},[]);
+ useEffect(()=>{let alive=true;async function load(){try{const r=await fetch("/api/aircraft");const d=await r.json();if(!r.ok)throw Error(d.message||`API indisponível (${r.status})`);if(!alive)return;const aircraft=Array.isArray(d.aircraft)?d.aircraft:[];setData(aircraft);setUpdated(d.fetchedAt);setSource(d.source||"");setStatus("live");setError(aircraft.length?"":(d.message||"A fonte respondeu, mas não devolveu aeronaves na área do CDG."));sync(aircraft)}catch(err){if(alive){setStatus("offline");setError(`${err.message||"Falha no radar"}. Nova tentativa automática.`)}}}load();const t=setInterval(load,8000);return()=>{alive=false;clearInterval(t)}},[]);
  useEffect(()=>{for(const e of entities.current.values())if(e.label)e.label.show=labels},[labels]);
  const list=useMemo(()=>data.filter(a=>(filter==="all"||(filter==="ground"&&a.onGround)||(filter==="air"&&!a.onGround))&&(!query||[a.callsign,a.hex,a.registration,a.type,a.operator].some(x=>String(x||"").toLowerCase().includes(query.toLowerCase())))),[data,filter,query]);
  const air=data.filter(x=>!x.onGround).length,ground=data.length-air;
