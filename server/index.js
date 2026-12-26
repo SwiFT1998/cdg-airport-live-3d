@@ -10,7 +10,8 @@ const BOX={lamin:48.80,lomin:2.20,lamax:49.30,lomax:2.90};
 let cache={at:0,data:null,error:null,source:null},pending=null;
 
 function normalizeOpenSky(payload){
- const states=Array.isArray(payload)?payload:payload?.states;\n const valid=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
+ const states=Array.isArray(payload)?payload:payload?.states;
+ const valid=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
  if(!Array.isArray(states))throw Error(payload?.message||payload?.error||"Resposta OpenSky sem campo states");
  return states.filter(s=>Array.isArray(s)&&Number.isFinite(Number(s[5]))&&Number.isFinite(Number(s[6]))).map(s=>({
   hex:String(s[0]||"").toLowerCase(),callsign:String(s[1]||"").trim()||String(s[0]||"").toUpperCase(),
