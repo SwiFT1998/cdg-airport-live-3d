@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: cdg-airport-live-3d
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: AIRCRAFT_RADIUS_NM
+        value: 18
+      - key: POLL_INTERVAL_MS
+        value: 8000
+      - key: VITE_CESIUM_ION_TOKEN
+        sync: false
