@@ -4,8 +4,8 @@ Protótipo público de visualização 3D do tráfego ADS-B nas proximidades do A
 
 ## Funcionalidades
 - Mapa 3D CesiumJS com base OpenStreetMap.
-- Posições ADS-B através de ADSB.lol, consultadas pelo backend Node/Express.
-- Atualização automática a cada 8 segundos e cache no servidor.
+- Posições de voo através do proxy Cloudflare ligado ao OpenSky (fonte principal), com ADSB.lol como alternativa automática.
+- Atualização automática a cada 8 segundos e cache no servidor.\n- Identificação da fonte ativa no mapa e fallback automático quando o OpenSky está indisponível.
 - Símbolos de aeronaves orientados pelo rumo comunicado.
 - Pesquisa, filtros e painel de detalhe.
 - Interface adaptada a desktop e dispositivos móveis.
@@ -49,4 +49,4 @@ Abre http://localhost:5173. O Vite encaminha os pedidos `/api` para o backend em
 ## Fontes e créditos
 - CesiumJS: https://cesium.com/platform/cesiumjs/
 - OpenStreetMap: https://www.openstreetmap.org/copyright
-- ADSB.lol: https://api.adsb.lol/
+- OpenSky Network: https://opensky-network.org/\n- Proxy Cloudflare configurado na conta do projeto.\n- ADSB.lol (fallback): https://api.adsb.lol/
