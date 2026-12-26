@@ -10,24 +10,35 @@ Protótipo público de visualização 3D do tráfego ADS-B nas proximidades do A
 - Pesquisa, filtros e painel de detalhe.
 - Interface adaptada a desktop e dispositivos móveis.
 
-## Instalação local
+## Publicar no Render
+O repositório inclui `render.yaml` para criar um único serviço web no Render (frontend e API no mesmo processo).
+
+1. Abre https://render.com/deploy?repo=https://github.com/SwiFT1998/cdg-airport-live-3d
+2. Liga a tua conta GitHub ao Render, se ainda não estiver ligada, e autoriza acesso a este repositório.
+3. Confirma a criação do serviço `cdg-airport-live-3d`. O Render instala dependências, compila o frontend e inicia o servidor.
+4. Quando o serviço estiver criado, abre o URL `onrender.com` indicado no painel.
+
+O serviço está configurado no plano gratuito. No plano gratuito, o serviço pode entrar em suspensão após inatividade e demorar a arrancar no primeiro acesso.
+
+### Token Cesium ion (opcional, recomendado)
+Para carregar edifícios 3D quando existirem dados disponíveis:
+1. Cria um token em https://ion.cesium.com/tokens.
+2. No Render, abre o serviço e vai a **Environment**.
+3. Define `VITE_CESIUM_ION_TOKEN` com o token.
+4. Faz um novo deploy para o token ficar incluído no build do frontend.
+
+A aplicação funciona sem este token, mas sem a camada de edifícios 3D.
+
+## Executar localmente
 Requer Node.js 20 ou superior.
 
 ```bash
 npm install
 cp .env.example .env
-```
-
-Cria um token Cesium ion em https://ion.cesium.com/tokens e define `VITE_CESIUM_ION_TOKEN` no ficheiro `.env` para ativar a camada de edifícios 3D, quando disponível.
-
-```bash
 npm run dev
 ```
 
 Abre http://localhost:5173. O Vite encaminha os pedidos `/api` para o backend em `localhost:3001`.
-
-## Build e alojamento
-`npm run build` cria o frontend em `dist/`. Para produção, é necessário alojar o backend Node/Express num serviço que execute Node e encaminhar `/api` para esse serviço. GitHub Pages, por si só, não executa o backend.
 
 ## Limitações conhecidas
 - Os eixos de pista são linhas aproximadas, apenas ilustrativas; não são cartas ou geometria operacional oficial.
